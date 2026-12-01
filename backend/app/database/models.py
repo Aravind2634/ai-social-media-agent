@@ -2,9 +2,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.db import Base
+
+
+timestamp_type = DateTime(timezone=True).with_variant(mysql.DATETIME(fsp=6), "mysql")
 
 
 def utcnow() -> datetime:
@@ -13,9 +17,17 @@ def utcnow() -> datetime:
 
 class Company(Base):
     __tablename__ = "companies"
+    __table_args__ = {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4", "mysql_row_format": "DYNAMIC"}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    website_url: Mapped[str] = mapped_column(String(2048), unique=True, index=True, nullable=False)
+    # Pydantic serializes web URLs as ASCII (punycode and percent escapes).
+    # ASCII keeps the full, case-sensitive URL unique within InnoDB's index limit.
+    website_url: Mapped[str] = mapped_column(
+        String(2048).with_variant(mysql.VARCHAR(2048, charset="ascii", collation="ascii_bin"), "mysql"),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
     company_name: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     industry: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     overview: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -32,8 +44,8 @@ class Company(Base):
     logo_status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
     logo_error: Mapped[str | None] = mapped_column(Text)
     logo_source_url: Mapped[str | None] = mapped_column(String(2048))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(timestamp_type, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(timestamp_type, default=utcnow, onupdate=utcnow, nullable=False)
 
     @property
     def logo_url(self) -> str | None:
@@ -44,6 +56,7 @@ class Company(Base):
 
 class Post(Base):
     __tablename__ = "posts"
+    __table_args__ = {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"}
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=False)
     concept: Mapped[str] = mapped_column(Text, nullable=False)
@@ -55,5 +68,5 @@ class Post(Base):
     logo_applied: Mapped[bool] = mapped_column(default=False, nullable=False)
     logo_waived: Mapped[bool] = mapped_column(default=False, nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="draft", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(timestamp_type, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(timestamp_type, default=utcnow, onupdate=utcnow, nullable=False)
