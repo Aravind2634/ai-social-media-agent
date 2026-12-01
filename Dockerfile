@@ -17,7 +17,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app/backend
 COPY backend/requirements.txt ./
-RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+RUN --mount=type=cache,id=s/af5a1afc-57f8-4f66-9be6-9c5cd0b028c2-/root/cache/pip,target=/root/.cache/pip pip install -r requirements.txt
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libatomic1 fonts-dejavu-core \
     && python -m playwright install --with-deps chromium \
