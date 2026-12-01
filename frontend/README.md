@@ -20,7 +20,7 @@ cd backend
 .\venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-The frontend reads `VITE_API_BASE_URL` from `frontend/.env`. Leave it blank during development to use Vite's `/api`, `/health`, and `/static` proxy to `http://127.0.0.1:8000`; set it to the backend origin when connecting directly (for example, in a deployed build). The API enables CORS for the Vite development and preview origins.
+Leave `VITE_API_BASE_URL` blank to use the local Vite proxy or a same-origin deployment. For a separate deployment, set it to the public backend origin, such as `https://your-backend.onrender.com`, in Netlify's build environment. `VITE_API_URL` is also accepted when `VITE_API_BASE_URL` is blank. Set `ALLOWED_ORIGINS` in Render to the Netlify frontend origin, such as `https://your-site.netlify.app`. Use a comma-separated list if you serve the frontend from multiple domains. Keep API keys in the backend environment.
 
 ## Build
 

@@ -1,4 +1,4 @@
-const base = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '' : 'http://127.0.0.1:8000')).replace(/\/$/, '')
+const base = (import.meta.env.VITE_API_BASE_URL?.trim() || import.meta.env.VITE_API_URL?.trim() || '').replace(/\/+$/, '')
 async function request(path, options = {}) {
   let response
   const { timeoutMs = 30000, ...fetchOptions } = options
