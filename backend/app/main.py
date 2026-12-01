@@ -40,9 +40,16 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="AI Social Media Marketing Agent API", version="0.1.0", lifespan=lifespan)
+frontend_origin = os.getenv("FRONTEND_ORIGIN", "").strip().rstrip("/")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:4173", "http://127.0.0.1:4173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
+        *([frontend_origin] if frontend_origin else []),
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

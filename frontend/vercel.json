@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "rewrites": [
+    { "source": "/studio", "destination": "/index.html" },
+    { "source": "/company", "destination": "/index.html" },
+    { "source": "/research", "destination": "/index.html" },
+    { "source": "/published", "destination": "/index.html" },
+    { "source": "/settings", "destination": "/index.html" }
+  ]
+}
