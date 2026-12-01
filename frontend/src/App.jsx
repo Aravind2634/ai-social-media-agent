@@ -94,6 +94,19 @@ export default function App() {
     setToast(result.status === 'dry_run' ? 'Test run, nothing was posted.' : 'Published.')
     if (result.status !== 'dry_run') await refresh(companyId)
   }
+  const confirmDeleteCompany = async target => {
+    const result = await run('delete', () => api.deleteCompany(target.id), 'Company and associated posts deleted.', false)
+    if (!result) return
+    const remaining = companies.filter(item => String(item.id) !== String(target.id))
+    setCompanies(remaining)
+    setCompany(null)
+    setPosts([])
+    const nextId = remaining.length ? String(remaining[0].id) : ''
+    setLoading(Boolean(nextId))
+    setCompanyId(nextId)
+    setModal(null)
+  }
+  const cancelConfirmation = () => { setError(''); setModal(null) }
   const savePost = async (post, body) => { const r = await run(`post-${post.id}`, () => api.updatePost(post.id, body), 'Changes saved.'); if (r) setModal(null) }
   const saveCompany = async values => { const r = await run('company', () => api.updateCompany(companyId, values), 'Company profile updated.'); if (r) setModal(null) }
   const createCompany = async url => { const r = await run('analyze', () => api.analyze(url), 'Company analyzed and saved.', false); if (r) { const c = await api.companies(); setCompanies(c.companies || []); const newest = c.companies?.at(-1); if (newest) setCompanyId(String(newest.id)); setModal(null) } }
@@ -155,8 +168,12 @@ export default function App() {
     </nav>
     {toast && <div className="toast"><CheckCircle2 size={17}/>{toast}</div>}
     {modal?.kind === 'publish' && <PublishDialog post={modal.post} account={company?.instagram_username}
-      busy={busy === `post-${modal.post.id}`} error={error} onCancel={() => { setError(''); setModal(null) }} onConfirm={confirmPublish}/>}
-    {modal && modal.kind !== 'publish' && <Modal modal={modal} close={()=>setModal(null)} company={company} busy={busy} saveCompany={saveCompany} createCompany={createCompany} savePost={savePost}/>}
+      busy={busy === `post-${modal.post.id}`} error={error} onCancel={cancelConfirmation} onConfirm={confirmPublish}/>}
+    {modal?.kind === 'deleteCompany' && <ConfirmationDialog
+      title="Delete company?" description={`${modal.company.company_name || 'This company'} and all its posts will be permanently deleted.`}
+      icon={XCircle} destructive label="Delete company" pendingLabel="Deleting company…" busy={busy === 'delete'} error={error}
+      onCancel={cancelConfirmation} onConfirm={() => confirmDeleteCompany(modal.company)}/>}
+    {modal && !['publish', 'deleteCompany'].includes(modal.kind) && <Modal modal={modal} close={()=>setModal(null)} company={company} busy={busy} saveCompany={saveCompany} createCompany={createCompany} savePost={savePost}/>}
   </div>
 }
 
@@ -232,9 +249,9 @@ function CompanyPage(p) {
 function TagPanel({title,items=[],icon:Icon}) { return <section className="panel tag-panel"><div className="section-heading"><div><h2>{title}</h2><p>{items?.length||0} {items?.length===1?'detail':'details'}</p></div><span className="pulse-mark"><Icon size={15}/></span></div><div className="tag-list">{items?.length?items.map((item,i)=><span className="profile-tag" key={i}>{item}</span>):<span className="muted">No details added yet.</span>}</div></section> }
 function ResearchPage(p) { return <><PageHeading title="Research & trends" description="Find current stories and trends for your industry." action={<button className="button button-primary" onClick={p.doResearch} disabled={!p.companyId || !!p.busy}><Compass size={16}/>{p.busy==='research'?'Researching…':'Discover trends'}</button>}/><div className="research-banner"><div className="research-banner-icon"><TrendingUp size={20}/></div><div><b>Research sources</b><span>Open a result to read the original story.</span></div><span className="source-count">{p.research.length} {p.research.length===1?'SOURCE':'SOURCES'}</span></div>{p.research.length?<><div className="query-pills">{p.queries.map((q,i)=><span key={i}><Search size={12}/>{q}</span>)}</div><div className="research-grid">{p.research.map((item,i)=><a href={item.url} target="_blank" rel="noreferrer" className="research-card" key={item.url}><div className="research-card-top"><span className={`research-number n-${i%4}`}><Compass size={16}/></span><span className="topic-pill">{item.published_date?'Fresh signal':'Industry insight'}</span><ArrowUpRight size={16}/></div><h3>{item.title || 'Untitled source'}</h3><p>{item.snippet || 'No summary was provided by the source.'}</p><div className="source-meta"><span className="source-favicon">{(item.source_domain||'S')[0].toUpperCase()}</span><b>{item.source_domain || new URL(item.url).hostname}</b><span>{item.published_date || 'Date unavailable'}</span></div></a>)}</div></>:<Empty icon={Compass} title="Find your next good story" text="Discover current articles and insights selected for your company's industry, services and products." action={<button className="button button-primary" onClick={p.doResearch} disabled={!p.companyId || !!p.busy}><Compass size={15}/>{p.busy==='research'?'Searching sources…':'Discover trends'}</button>}/>}</> }
 function PublishedPage(p) { const list=p.posts.filter(x=>['published','archived'].includes(x.status)); const liveCount=list.filter(x=>x.status==='published').length; return <><PageHeading title="History" description="Published posts and drafts archived when a new daily batch was prepared."/><div className="archive-summary"><div className="archive-mark"><Instagram size={20}/></div><div><b>{liveCount} published {liveCount===1?'post':'posts'}, {list.length-liveCount} not published</b><span>Archived drafts stay here for reference. Reuse a published post as a new draft when needed.</span></div><span className="archive-total">{String(list.length).padStart(2,'0')} <small>TOTAL</small></span></div>{list.length?<section className="post-grid" aria-label="History cards">{list.map(post=><PostCard key={post.id} post={post} {...p}/>)}</section>:<Empty icon={Instagram} title="Your published work will live here" text="Approved posts appear here once the backend confirms they were published. Publishing may be configured as a dry run." action={<NavLink to="/studio" className="button button-outline">Go to post studio <ArrowRight size={15}/></NavLink>}/>}</> }
-function SettingsPage(p) { return <><PageHeading title="Settings" description="Configure your workspace connection and company data."/><div className="settings-grid"><section className="panel settings-panel"><div className="section-heading"><div><h2>API connection</h2><p>FastAPI service status</p></div><span className={`settings-health ${p.health}`}><i/>{p.health}</span></div><div className="settings-row"><div className="settings-icon"><Globe2 size={17}/></div><div><b>Backend API</b><span>Configured through VITE_API_BASE_URL</span></div><span className={`settings-value ${p.health}`}>{p.health==='online'?'Connected':p.health==='offline'?'Unavailable':'Checking'}</span></div><div className="settings-row"><div className="settings-icon"><FileText size={17}/></div><div><b>Data persistence</b><span>Company and post data served by your existing SQLite database</span></div><span className="settings-value">SQLite</span></div><div className="config-note"><CircleHelp size={15}/><span>Set <code>VITE_API_BASE_URL</code> in <code>frontend/.env</code> to point this UI at your API.</span></div></section><section className="panel settings-panel"><div className="section-heading"><div><h2>Workspace company</h2><p>Current company selection</p></div><span className="pulse-mark"><Target size={15}/></span></div>{p.company?<div className="pulse-brand"><span className="company-avatar big">{initials(p.company.company_name)}</span><div><b>{p.company.company_name}</b><span>{p.company.industry || 'Industry not set'}</span></div></div>:<div className="muted">No company selected.</div>}<div className="settings-row company-row"><div className="settings-icon"><Globe2 size={17}/></div><div><b>Switch company</b><span>Select a saved profile in the top bar</span></div><ChevronDown size={16}/></div>{p.companies.length>0&&<button className="danger-button" onClick={()=>{if(window.confirm(`Delete ${p.company?.company_name || 'this company'} and all its posts?`))p.run('delete',()=>api.deleteCompany(p.companyId),'Company and associated posts deleted.',false).then(ok=>{if(ok){const rest=p.companies.filter(c=>String(c.id)!==String(p.companyId));p.setCompanyId(rest.length?String(rest[0].id):'');window.location.reload()}})}}><XCircle size={15}/>Delete current company</button>}</section></div><section className="panel daily-settings"><label><span><b>Prepare fresh posts automatically each day</b><small>Creates a new batch the first time you open the app each local day.</small></span><input type="checkbox" checked={p.dailyEnabled} onChange={e=>p.setDailyEnabled(e.target.checked)}/></label></section></> }
+function SettingsPage(p) { return <><PageHeading title="Settings" description="Configure your workspace connection and company data."/><div className="settings-grid"><section className="panel settings-panel"><div className="section-heading"><div><h2>API connection</h2><p>FastAPI service status</p></div><span className={`settings-health ${p.health}`}><i/>{p.health}</span></div><div className="settings-row"><div className="settings-icon"><Globe2 size={17}/></div><div><b>Backend API</b><span>Configured through VITE_API_BASE_URL</span></div><span className={`settings-value ${p.health}`}>{p.health==='online'?'Connected':p.health==='offline'?'Unavailable':'Checking'}</span></div><div className="settings-row"><div className="settings-icon"><FileText size={17}/></div><div><b>Data persistence</b><span>Company and post data served by your existing SQLite database</span></div><span className="settings-value">SQLite</span></div><div className="config-note"><CircleHelp size={15}/><span>Set <code>VITE_API_BASE_URL</code> in <code>frontend/.env</code> to point this UI at your API.</span></div></section><section className="panel settings-panel"><div className="section-heading"><div><h2>Workspace company</h2><p>Current company selection</p></div><span className="pulse-mark"><Target size={15}/></span></div>{p.company?<div className="pulse-brand"><span className="company-avatar big">{initials(p.company.company_name)}</span><div><b>{p.company.company_name}</b><span>{p.company.industry || 'Industry not set'}</span></div></div>:<div className="muted">No company selected.</div>}<div className="settings-row company-row"><div className="settings-icon"><Globe2 size={17}/></div><div><b>Switch company</b><span>Select a saved profile in the top bar</span></div><ChevronDown size={16}/></div>{p.company && <button className="danger-button" disabled={!!p.busy} onClick={() => { p.setError(''); p.setModal({ kind: 'deleteCompany', company: p.company }) }}><XCircle size={15}/>Delete current company</button>}</section></div><section className="panel daily-settings"><label><span><b>Prepare fresh posts automatically each day</b><small>Creates a new batch the first time you open the app each local day.</small></span><input type="checkbox" checked={p.dailyEnabled} onChange={e=>p.setDailyEnabled(e.target.checked)}/></label></section></> }
 
-function PublishDialog({ post, account, busy, error, onCancel, onConfirm }) {
+function ConfirmationDialog({ title, description, icon: Icon, destructive = false, label, pendingLabel, busy, error, onCancel, onConfirm, children }) {
   const dialog = useRef(null)
   useEffect(() => {
     const element = dialog.current
@@ -242,18 +259,35 @@ function PublishDialog({ post, account, busy, error, onCancel, onConfirm }) {
     return () => element.close()
   }, [])
 
-  return <dialog ref={dialog} className="modal publish-dialog" aria-labelledby="publish-dialog-title"
-    aria-describedby="publish-dialog-description" onCancel={event => {
+  return <dialog ref={dialog} className={`modal confirmation-dialog ${destructive ? 'confirmation-danger' : ''}`}
+    aria-labelledby="confirmation-title" aria-describedby="confirmation-description" onCancel={event => {
       event.preventDefault()
       if (!busy) onCancel()
     }}>
-    <div className="modal-head publish-dialog-head">
-      <span className="publish-dialog-icon"><Instagram size={20}/></span>
+    <div className="modal-head confirmation-head">
+      <span className="confirmation-icon"><Icon size={20}/></span>
       <div>
-        <h2 id="publish-dialog-title">Confirm Instagram post</h2>
-        <p id="publish-dialog-description">Publish this image and caption to {account ? `@${account.replace(/^@/, '')}` : 'your connected account'}?</p>
+        <h2 id="confirmation-title">{title}</h2>
+        <p id="confirmation-description">{description}</p>
       </div>
     </div>
+    {children}
+    {error && <div className="confirmation-error" role="alert">{error}</div>}
+    <div className="modal-foot">
+      <button type="button" className="button button-quiet" autoFocus disabled={busy} onClick={onCancel}>Cancel</button>
+      <button type="button" className={`button ${destructive ? 'button-destructive' : 'button-primary'}`} disabled={busy} onClick={onConfirm}>
+        {busy && <LoaderCircle size={15}/>}
+        {busy ? pendingLabel : label}
+      </button>
+    </div>
+  </dialog>
+}
+
+function PublishDialog({ post, account, busy, error, onCancel, onConfirm }) {
+  return <ConfirmationDialog title="Confirm Instagram post"
+    description={`Publish this image and caption to ${account ? `@${account.replace(/^@/, '')}` : 'your connected account'}?`}
+    icon={Instagram} label="Confirm publish" pendingLabel="Publishing…" busy={busy} error={error}
+    onCancel={onCancel} onConfirm={() => onConfirm(post)}>
     <div className="publish-preview">
       {post.image_url && <img src={assetUrl(post.image_url)} alt={post.concept}/>}
       <div className="publish-caption">
@@ -264,15 +298,7 @@ function PublishDialog({ post, account, busy, error, onCancel, onConfirm }) {
         </div>}
       </div>
     </div>
-    {error && <div className="publish-error" role="alert">{error}</div>}
-    <div className="modal-foot">
-      <button type="button" className="button button-quiet" autoFocus disabled={busy} onClick={onCancel}>Cancel</button>
-      <button type="button" className="button button-primary" disabled={busy} onClick={() => onConfirm(post)}>
-        {busy ? <LoaderCircle size={15}/> : <Send size={15}/>}
-        {busy ? 'Publishing…' : 'Confirm publish'}
-      </button>
-    </div>
-  </dialog>
+  </ConfirmationDialog>
 }
 
 function Modal({modal,close,company,busy,saveCompany,createCompany,savePost}) {
