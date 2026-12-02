@@ -28,7 +28,7 @@ export default function Gallery({ companyId, allPosts, daily, busy, actPost, gen
       </div>
       <div className="generate-actions">
         <button className="button button-primary" onClick={() => companyId ? generate() : setModal({ kind: 'addCompany' })} disabled={running || !!busy}>
-          {companyId ? failed ? 'Try again' : 'Generate posts' : 'Add company'} <ArrowRight size={14}/>
+          {companyId ? failed ? 'Try again' : 'Generate posts' : 'Add company'} <ArrowRight size={14} aria-hidden="true"/>
         </button>
         {companyId && <button className="button button-outline" onClick={() => generate(true)} disabled={running || !!busy}>Generate without logo</button>}
       </div>

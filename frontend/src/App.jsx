@@ -21,6 +21,17 @@ function Status({ value }) {
 function Empty({ icon: Icon = Sparkles, title, text, action }) { return <div className="empty"><div className="empty-icon"><Icon size={22}/></div><h3>{title}</h3><p>{text}</p>{action}</div> }
 function GenerateActions({ onGenerate, busy, disabled }) { return <div className="generate-actions"><button className="button button-primary" onClick={()=>onGenerate(false)} disabled={disabled}><Sparkles size={16}/>{busy==='generate'?'Generating…':'Generate 5 posts'}</button><button className="button button-quiet" onClick={()=>onGenerate(true)} disabled={disabled}>Generate without logo</button></div> }
 
+function CompanySelect({ label, companies, value, onChange }) {
+  return (
+    <select aria-label={label} value={value} onChange={event => onChange(event.target.value)} disabled={!companies.length}>
+      <option value="">Select a company</option>
+      {companies.map(company => (
+        <option key={company.id} value={company.id}>{company.company_name || 'Unnamed company'}</option>
+      ))}
+    </select>
+  )
+}
+
 export default function App() {
   const [companies, setCompanies] = useState([]), [companyId, setCompanyId] = useState(''), [company, setCompany] = useState(null)
   const [posts, setPosts] = useState([]), [research, setResearch] = useState([]), [queries, setQueries] = useState([]), [researchLoaded, setResearchLoaded] = useState(false)
@@ -72,8 +83,8 @@ export default function App() {
   const doResearch = async () => { const r = await run('research', () => api.research(companyId), '', false); if (r) { setResearch(r.research_results || []); setQueries(r.queries || []); setResearchLoaded(true); setToast(`${(r.research_results || []).length} relevant sources found.`) } }
   const actPost = async (post, action) => {
     if (action === 'approve') { await run(`post-${post.id}`, () => api.approve(post.id), 'Post approved.') }
-    if (action === 'image') { await run(`post-${post.id}`, () => api.makeImage(post.id), 'Image generated with the company logo.') }
-    if (action === 'imageWithoutLogo') { await run(`post-${post.id}`, () => api.makeImage(post.id, true), 'Image generated without the company logo.') }
+    if (action === 'image') { await run(`image-${post.id}`, () => api.makeImage(post.id), 'Image generated with the company logo.') }
+    if (action === 'imageWithoutLogo') { await run(`image-without-logo-${post.id}`, () => api.makeImage(post.id, true), 'Image generated without the company logo.') }
     if (action === 'publish') {
       if (!publishing) {
         setError('Publishing is off. Turn it on in the top bar before publishing.')
@@ -116,9 +127,9 @@ export default function App() {
   return <div className="shell">
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`} aria-label="Workspace">
       <button className="icon-button sidebar-close" aria-label="Close menu" onClick={() => setMobileOpen(false)}><X size={18}/></button>
-      <NavLink to="/" end className="sidebar-logo" aria-label="BrandPilot AI home" onClick={() => setMobileOpen(false)}>
+      <NavLink to="/" end className="sidebar-logo" aria-label="vpearl_insta_agent_demo home" onClick={() => setMobileOpen(false)}>
         <img src={`${import.meta.env.BASE_URL}brandpilot-favicon.png`} alt="" width="32" height="32"/>
-        <span>BrandPilot <b>AI</b></span>
+        <span>vpearl_insta_agent_demo</span>
       </NavLink>
       <nav className="side-nav" aria-label="Primary navigation">
         {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMobileOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-active' : ''}`}>
@@ -149,7 +160,7 @@ export default function App() {
             <span className="company-picker-copy"><strong>{companyName}</strong><span className={`connection ${health}`}><i/>{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline' : 'Checking API'}</span></span>
             <span className="company-avatar">{company?.logo_url ? <img src={assetUrl(company.logo_url)} alt=""/> : initials(company?.company_name)}</span>
             <ChevronDown size={13}/>
-            <select aria-label="Select company" value={companyId} onChange={e => setCompanyId(e.target.value)}><option value="">Select a company</option>{companies.map(c => <option key={c.id} value={c.id}>{c.company_name || 'Unnamed company'}</option>)}</select>
+            <CompanySelect label="Select company" companies={companies} value={companyId} onChange={setCompanyId}/>
           </div>
         </div>
       </header>
@@ -182,6 +193,8 @@ function PageHeading({ title, description, action }) {
 }
 
 function PostCard({post,actPost,busy}) {
+  const generatingImage = busy === `image-${post.id}`
+  const generatingWithoutLogo = busy === `image-without-logo-${post.id}`
   const image = assetUrl(post.image_url), prompt=parsePrompt(post.image_prompt), tags=(post.hashtags||[]).slice(0,4)
   const logoWarning = post.logo_waived ? 'Company logo omitted by request' : image && !post.logo_applied ? 'Company logo missing' : ''
   return <article className="post-card">
@@ -193,9 +206,16 @@ function PostCard({post,actPost,busy}) {
       <div className="post-logo-note">{logoWarning}</div>
       <div className="hashtags">{tags.length?tags.map((t,i)=><span key={i}>#{String(t).replace(/^#/,'')}</span>):<span className="muted">No hashtags</span>}</div>
       <div className="post-actions"><button className="button button-quiet" onClick={()=>actPost(post,'preview')}>Preview</button><button className="button button-quiet" onClick={()=>actPost(post,'edit')} disabled={post.status==='published'}><PenLine size={14}/>Edit</button>
-        {post.status==='draft'&&<><button className="button button-outline" onClick={()=>actPost(post,'image')} disabled={!!busy}><ImagePlus size={14}/>{busy?'Working…':'Generate image'}</button><button className="button button-quiet" onClick={()=>actPost(post,'imageWithoutLogo')} disabled={!!busy}>Generate without logo</button></>}
-        {post.status==='image_ready'&&<button className="button button-outline" onClick={()=>actPost(post,'image')} disabled={!!busy}><ImagePlus size={14}/>{busy?'Working…':'Regenerate image'}</button>}
-        {post.status==='image_ready'&&!post.logo_applied&&!post.logo_waived&&<button className="button button-quiet" onClick={()=>actPost(post,'imageWithoutLogo')} disabled={!!busy}>Generate without logo</button>}
+        {['draft', 'image_ready'].includes(post.status) && (
+          <button className="button button-outline" onClick={()=>actPost(post,'image')} disabled={!!busy} aria-busy={generatingImage}>
+            <ImagePlus size={14}/>{generatingImage ? 'Working…' : post.status === 'draft' ? 'Generate image' : 'Regenerate image'}
+          </button>
+        )}
+        {(post.status === 'draft' || (post.status === 'image_ready' && !post.logo_applied && !post.logo_waived)) && (
+          <button className="button button-quiet" onClick={()=>actPost(post,'imageWithoutLogo')} disabled={!!busy} aria-busy={generatingWithoutLogo}>
+            {generatingWithoutLogo ? 'Working…' : 'Generate without logo'}
+          </button>
+        )}
         {post.status==='image_ready'&&(post.logo_applied||post.logo_waived)&&<button className="button button-approve" onClick={()=>actPost(post,'approve')} disabled={!!busy}><Check size={15}/>Approve</button>}
         {['approved','failed'].includes(post.status)&&<button className="button button-outline" onClick={()=>actPost(post,'publish')} disabled={!!busy}><Send size={14}/>{post.status==='failed'?'Retry publish':'Publish'}</button>}
         {post.status==='published'&&<><span className="published-note"><CheckCircle2 size={14}/> Published</span><button className="button button-quiet" onClick={()=>actPost(post,'reuse')}>Reuse as new draft</button></>}
@@ -249,7 +269,14 @@ function CompanyPage(p) {
 function TagPanel({title,items=[],icon:Icon}) { return <section className="panel tag-panel"><div className="section-heading"><div><h2>{title}</h2><p>{items?.length||0} {items?.length===1?'detail':'details'}</p></div><span className="pulse-mark"><Icon size={15}/></span></div><div className="tag-list">{items?.length?items.map((item,i)=><span className="profile-tag" key={i}>{item}</span>):<span className="muted">No details added yet.</span>}</div></section> }
 function ResearchPage(p) { return <><PageHeading title="Research & trends" description="Find current stories and trends for your industry." action={<button className="button button-primary" onClick={p.doResearch} disabled={!p.companyId || !!p.busy}><Compass size={16}/>{p.busy==='research'?'Researching…':'Discover trends'}</button>}/><div className="research-banner"><div className="research-banner-icon"><TrendingUp size={20}/></div><div><b>Research sources</b><span>Open a result to read the original story.</span></div><span className="source-count">{p.research.length} {p.research.length===1?'SOURCE':'SOURCES'}</span></div>{p.research.length?<><div className="query-pills">{p.queries.map((q,i)=><span key={i}><Search size={12}/>{q}</span>)}</div><div className="research-grid">{p.research.map((item,i)=><a href={item.url} target="_blank" rel="noreferrer" className="research-card" key={item.url}><div className="research-card-top"><span className={`research-number n-${i%4}`}><Compass size={16}/></span><span className="topic-pill">{item.published_date?'Fresh signal':'Industry insight'}</span><ArrowUpRight size={16}/></div><h3>{item.title || 'Untitled source'}</h3><p>{item.snippet || 'No summary was provided by the source.'}</p><div className="source-meta"><span className="source-favicon">{(item.source_domain||'S')[0].toUpperCase()}</span><b>{item.source_domain || new URL(item.url).hostname}</b><span>{item.published_date || 'Date unavailable'}</span></div></a>)}</div></>:<Empty icon={Compass} title="Find your next good story" text="Discover current articles and insights selected for your company's industry, services and products." action={<button className="button button-primary" onClick={p.doResearch} disabled={!p.companyId || !!p.busy}><Compass size={15}/>{p.busy==='research'?'Searching sources…':'Discover trends'}</button>}/>}</> }
 function PublishedPage(p) { const list=p.posts.filter(x=>['published','archived'].includes(x.status)); const liveCount=list.filter(x=>x.status==='published').length; return <><PageHeading title="History" description="Published posts and drafts archived when a new daily batch was prepared."/><div className="archive-summary"><div className="archive-mark"><Instagram size={20}/></div><div><b>{liveCount} published {liveCount===1?'post':'posts'}, {list.length-liveCount} not published</b><span>Archived drafts stay here for reference. Reuse a published post as a new draft when needed.</span></div><span className="archive-total">{String(list.length).padStart(2,'0')} <small>TOTAL</small></span></div>{list.length?<section className="post-grid" aria-label="History cards">{list.map(post=><PostCard key={post.id} post={post} {...p}/>)}</section>:<Empty icon={Instagram} title="Your published work will live here" text="Approved posts appear here once the backend confirms they were published. Publishing may be configured as a dry run." action={<NavLink to="/studio" className="button button-outline">Go to post studio <ArrowRight size={15}/></NavLink>}/>}</> }
-function SettingsPage(p) { return <><PageHeading title="Settings" description="Configure your workspace connection and company data."/><div className="settings-grid"><section className="panel settings-panel"><div className="section-heading"><div><h2>API connection</h2><p>FastAPI service status</p></div><span className={`settings-health ${p.health}`}><i/>{p.health}</span></div><div className="settings-row"><div className="settings-icon"><Globe2 size={17}/></div><div><b>Backend API</b><span>Configured through VITE_API_BASE_URL</span></div><span className={`settings-value ${p.health}`}>{p.health==='online'?'Connected':p.health==='offline'?'Unavailable':'Checking'}</span></div><div className="settings-row"><div className="settings-icon"><FileText size={17}/></div><div><b>Data persistence</b><span>Company and post data stored by the backend</span></div></div><div className="config-note"><CircleHelp size={15}/><span>Set <code>VITE_API_BASE_URL</code> in <code>frontend/.env</code> to point this UI at your API.</span></div></section><section className="panel settings-panel"><div className="section-heading"><div><h2>Workspace company</h2><p>Current company selection</p></div><span className="pulse-mark"><Target size={15}/></span></div>{p.company?<div className="pulse-brand"><span className="company-avatar big">{initials(p.company.company_name)}</span><div><b>{p.company.company_name}</b><span>{p.company.industry || 'Industry not set'}</span></div></div>:<div className="muted">No company selected.</div>}<div className="settings-row company-row"><div className="settings-icon"><Globe2 size={17}/></div><div><b>Switch company</b><span>Select a saved profile in the top bar</span></div><ChevronDown size={16}/></div>{p.company && <button className="danger-button" disabled={!!p.busy} onClick={() => { p.setError(''); p.setModal({ kind: 'deleteCompany', company: p.company }) }}><XCircle size={15}/>Delete current company</button>}</section></div><section className="panel daily-settings"><label><span><b>Prepare fresh posts automatically each day</b><small>Creates a new batch the first time you open the app each local day.</small></span><input type="checkbox" checked={p.dailyEnabled} onChange={e=>p.setDailyEnabled(e.target.checked)}/></label></section></> }
+function SettingsPage(p) { return <><PageHeading title="Settings" description="Configure your workspace connection and company data."/><div className="settings-grid"><section className="panel settings-panel"><div className="section-heading"><div><h2>API connection</h2><p>FastAPI service status</p></div><span className={`settings-health ${p.health}`}><i/>{p.health}</span></div><div className="settings-row"><div className="settings-icon"><Globe2 size={17}/></div><div><b>Backend API</b><span>Configured through VITE_API_BASE_URL</span></div><span className={`settings-value ${p.health}`}>{p.health==='online'?'Connected':p.health==='offline'?'Unavailable':'Checking'}</span></div><div className="settings-row"><div className="settings-icon"><FileText size={17}/></div><div><b>Data persistence</b><span>Company and post data stored by the backend</span></div></div><div className="config-note"><CircleHelp size={15}/><span>Set <code>VITE_API_BASE_URL</code> in <code>frontend/.env</code> to point this UI at your API.</span></div></section><section className="panel settings-panel"><div className="section-heading"><div><h2>Workspace company</h2><p>Current company selection</p></div><span className="pulse-mark"><Target size={15}/></span></div>{p.company?<div className="pulse-brand"><span className="company-avatar big">{initials(p.company.company_name)}</span><div><b>{p.company.company_name}</b><span>{p.company.industry || 'Industry not set'}</span></div></div>:<div className="muted">No company selected.</div>}
+      <div className="settings-row company-row">
+        <div className="settings-icon"><Globe2 size={17} aria-hidden="true"/></div>
+        <div><b>Switch company</b><span>{p.companies.length ? 'Choose a saved company' : 'No saved companies yet'}</span></div>
+        <ChevronDown size={16} aria-hidden="true"/>
+        <CompanySelect label="Switch company" companies={p.companies} value={p.companyId} onChange={p.setCompanyId}/>
+      </div>
+      {p.company && <button className="danger-button" disabled={!!p.busy} onClick={() => { p.setError(''); p.setModal({ kind: 'deleteCompany', company: p.company }) }}><XCircle size={15}/>Delete current company</button>}</section></div><section className="panel daily-settings"><label><span><b>Prepare fresh posts automatically each day</b><small>Creates a new batch the first time you open the app each local day.</small></span><input type="checkbox" checked={p.dailyEnabled} onChange={e=>p.setDailyEnabled(e.target.checked)}/></label></section></> }
 
 function ConfirmationDialog({ title, description, icon: Icon, destructive = false, label, pendingLabel, busy, error, onCancel, onConfirm, children }) {
   const dialog = useRef(null)

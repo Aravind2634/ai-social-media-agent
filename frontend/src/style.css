@@ -29,9 +29,9 @@ svg { flex: none; }
   to { opacity: 1; transform: translateX(0); }
 }
 .sidebar { position: fixed; z-index: 20; inset: 0 auto 0 0; display: flex; width: var(--sidebar-width); flex-direction: column; overflow-y: auto; overscroll-behavior-y: contain; border-right: 1px solid var(--line); background: var(--surface); }
-.sidebar-logo { display: flex; align-items: center; gap: 8px; flex: none; margin: 16px 15px 0; padding: 7px 0; border-radius: 9px; color: var(--ink); font-size: 17px; font-weight: 770; letter-spacing: -.04em; white-space: nowrap; }
+.sidebar-logo { display: flex; align-items: center; gap: 8px; flex: none; margin: 16px 15px 0; padding: 7px 0; border-radius: 9px; color: var(--ink); font-size: 17px; font-weight: 770; letter-spacing: -.04em; }
 .sidebar-logo img { display: block; flex: none; width: 32px; height: 32px; border-radius: 8px; }
-.sidebar-logo b { color: var(--violet-ink); }
+.sidebar-logo span { min-width: 0; overflow-wrap: anywhere; }
 .side-nav { display: grid; gap: 6px; padding: 16px 15px 12px; }
 .nav-link { display: flex; align-items: center; gap: 11px; min-height: 40px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 560; }
 .nav-link:not(.nav-active):hover { color: var(--violet-ink); background: var(--lilac-surface); }
@@ -57,9 +57,22 @@ svg { flex: none; }
 .theme-switch svg { opacity: .48; }
 :root:not([data-theme='dark']) .theme-switch svg:last-child, :root[data-theme='dark'] .theme-switch svg:first-child { opacity: 1; }
 .company-select-wrap { position: relative; display: flex; align-items: center; gap: 8px; padding-left: 13px; border-left: 1px solid var(--line); }
-.company-select-wrap select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.company-select-wrap:focus-within { outline: 2px solid var(--lavender); outline-offset: 4px; border-radius: 7px; }
-.company-select-wrap select option { color: var(--ink); background: var(--surface); }
+.company-row { position: relative; }
+.company-select-wrap select, .company-row select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.company-select-wrap select:disabled, .company-row select:disabled { cursor: default; }
+.company-select-wrap:focus-within, .company-row:focus-within {
+  outline: 2px solid var(--lavender);
+  outline-offset: 4px;
+  border-radius: 7px;
+}
+.company-select-wrap select option, .company-row select option { color: var(--ink); background: var(--surface); }
 .company-picker-copy { display: grid; justify-items: end; gap: 3px; min-width: 0; }
 .company-picker-copy strong { max-width: 150px; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .company-avatar { display: grid; flex: none; place-items: center; width: 34px; height: 34px; overflow: hidden; border: 1px solid var(--lavender); border-radius: 50%; color: var(--violet-ink); background: var(--lilac-surface); font-size: 11px; font-weight: 750; }

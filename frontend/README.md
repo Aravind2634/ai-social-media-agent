@@ -1,4 +1,4 @@
-# SocialOS frontend
+# vpearl_insta_agent_demo frontend
 
 React, Vite and Tailwind CSS frontend for the existing FastAPI service.
 
